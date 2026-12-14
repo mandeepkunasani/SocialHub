@@ -1,91 +1,82 @@
 import { useState } from "react";
-import axios from "axios";
-import { useNavigate } from "react-router-dom";
-import "./../Auth.css";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { errorMessage } from "../api/client";
+import { useAuth } from "../context/AuthContext";
+import { SITE } from "../config";
+import logo from "../logo.svg";
 
-function Register() {
+export default function Register() {
+  const { user, register } = useAuth();
   const navigate = useNavigate();
+  const [form, setForm] = useState({ name: "", username: "", email: "", password: "" });
+  const [agree, setAgree] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const [user, setUser] = useState({
-    username: "",
-    email: "",
-    password: "",
-  });
+  if (user) return <Navigate to="/" replace />;
 
-  const handleChange = (e) => {
-    setUser({
-      ...user,
-      [e.target.name]: e.target.value,
-    });
-  };
+  const set = (k) => (e) =>
+    setForm({ ...form, [k]: k === "username" ? e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, "") : e.target.value });
 
-  const handleSubmit = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-
+    if (form.password.length < 6) return setError("Password must be at least 6 characters.");
+    setBusy(true);
+    setError("");
     try {
-      const res = await axios.post(
-        "http://localhost:8000/api/auth/register",
-        user
-      );
-
-      console.log(res.data);
-
-      alert("User Registered Successfully");
-
-      navigate("/login");
-
+      await register(form);
+      navigate("/", { replace: true });
     } catch (err) {
-      console.log(err);
-
-      alert(
-        err.response?.data?.message ||
-        "Registration Failed"
-      );
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
     }
   };
 
- return (
-  <div className="auth-container">
-    <div className="auth-card">
-      <h1>SocialHub</h1>
-      <h2>Create Account</h2>
+  return (
+    <main className="auth">
+      <form className="card auth-card" onSubmit={submit}>
+        <img src={logo} alt="" width="52" height="52" className="auth-logo" />
+        <h1>Create your account</h1>
+        <p className="muted">It's free and takes less than a minute.</p>
 
-      <form onSubmit={handleSubmit}>
-        <input
-          type="text"
-          name="username"
-          placeholder="Username"
-          onChange={handleChange}
-        />
+        {error && <div className="alert">{error}</div>}
 
-        <input
-          type="email"
-          name="email"
-          placeholder="Email"
-          onChange={handleChange}
-        />
+        <label>
+          Full name
+          <input autoFocus value={form.name} maxLength={60} onChange={set("name")} placeholder="e.g. Priya Kumar" />
+        </label>
+        <label>
+          Username
+          <div className="prefix-input">
+            <span>@</span>
+            <input required minLength={3} maxLength={24} value={form.username} onChange={set("username")} placeholder="priya_k" />
+          </div>
+        </label>
+        <label>
+          Email
+          <input required type="email" autoComplete="email" value={form.email} onChange={set("email")} />
+        </label>
+        <label>
+          Password
+          <input required type="password" autoComplete="new-password" minLength={6} value={form.password} onChange={set("password")} placeholder="At least 6 characters" />
+        </label>
 
-        <input
-          type="password"
-          name="password"
-          placeholder="Password"
-          onChange={handleChange}
-        />
+        <label className="check">
+          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+          <span>
+            I agree to the <Link to="/legal#terms">Terms</Link> and <Link to="/legal#privacy">Privacy Policy</Link>
+          </span>
+        </label>
 
-        <button type="submit">
-          Register
+        <button className="btn btn-primary btn-block" disabled={busy || !agree}>
+          {busy ? "Creating account…" : "Sign up"}
         </button>
+
+        <p className="auth-switch">
+          Already on {SITE.name}? <Link to="/login">Log in</Link>
+        </p>
       </form>
-
-      <p>
-        Already have an account?
-        <span onClick={() => navigate("/login")}>
-          Login
-        </span>
-      </p>
-    </div>
-  </div>
-);
+    </main>
+  );
 }
-
-export default Register;

@@ -1,190 +1,148 @@
-# 🚀 SocialHub
+# SocialHub
 
-A full-stack social media web application built using the MERN Stack.
+**Connect. Share. Belong.** SocialHub is a full-stack social network built on the MERN stack (MongoDB, Express, React, Node).
 
-Users can create posts, upload images, like posts, comment on posts, follow/unfollow users, manage profiles, and interact with other users in a modern social networking environment.
-
----
-
-## 📌 Features
-
-### 🔐 Authentication
-- User Registration
-- User Login
-- JWT Authentication
-- Secure Password Hashing using bcrypt
-
-### 📝 Posts
-- Create Posts
-- Upload Images
-- Edit Posts
-- Delete Posts
-- View Social Feed
-
-### ❤️ Engagement
-- Like Posts
-- Comment on Posts
-- Real-time Feed Updates
-
-### 👥 User System
-- View All Users
-- Follow Users
-- Unfollow Users
-- View User Profiles
-
-### 👤 Profile
-- Upload Profile Picture
-- View Followers Count
-- View Following Count
-- View Total Posts
-
-### 🎨 UI
-- Modern Responsive Design
-- Clean Navigation Bar
-- Beautiful Profile Dashboard
-- Interactive Feed Cards
+> Designed & developed by **Kunasani Mandeep**
+> Customer support: 📧 mandeepkunasani@gmail.com · 📞 +91 95734 62444
 
 ---
 
-## 🛠️ Tech Stack
+## Features
 
-### Frontend
-- React.js
-- React Router DOM
-- Axios
-- CSS3
+**Accounts**
+- Sign up and log in with your email or username
+- Passwords hashed with bcrypt; JWT sessions that last 7 days
+- Rate limiting on the auth routes to stop brute-force attempts
 
-### Backend
-- Node.js
-- Express.js
+**Posts**
+- Text and photo posts (JPG, PNG, WEBP or GIF, up to 5 MB)
+- Edit and delete your own posts (only the owner can)
+- One like per user, toggled on and off
+- Comments, deletable by the commenter or the post owner
+- Share button (uses native share on phones, copies the link on desktop)
+- "For you" and "Following" feeds, with Load more paging
 
-### Database
-- MongoDB Atlas
-- Mongoose
+**People**
+- Profiles with name, bio, profile photo, join date and post/follower/following counts
+- Follow and unfollow
+- Explore page with live search by name or username
+- "People you may know" suggestions
 
-### Authentication
-- JWT
-- bcryptjs
+**Support & legal**
+- Help Center with email, phone and WhatsApp contacts
+- Support tickets saved in MongoDB, each with a ticket ID (`SH-XXXXXX`)
+- FAQ, Privacy Policy and Terms of Use
 
-### File Uploads
-- Multer
-
----
-
-## 📂 Project Structure
-
-SocialHub/
-│
-├── frontend/
-│ ├── src/
-│ ├── pages/
-│ ├── components/
-│ └── App.jsx
-│
-├── backend/
-│ ├── models/
-│ ├── routes/
-│ ├── uploads/
-│ └── server.js
-│
-└── README.md
+**UI**
+- Responsive design for mobile, tablet and desktop
+- Automatic dark mode
+- Toasts, loading skeletons, and empty and error states
 
 ---
 
-## ⚙️ Installation
+## Tech Stack
 
-### Clone Repository
+| Layer | Tech |
+|---|---|
+| Frontend | React 19, Vite, React Router 7, Axios |
+| Backend | Node.js, Express 5, Helmet, express-rate-limit |
+| Database | MongoDB Atlas + Mongoose |
+| Auth | JWT, bcryptjs |
+| Uploads | Multer |
 
-```bash
-git clone https://github.com/YOUR_USERNAME/SocialHub.git
-```
+---
 
-### Backend Setup
+## Getting Started
+
+### 1. Backend
 
 ```bash
 cd backend
-
 npm install
+cp .env.example .env     # fill in MONGO_URI and JWT_SECRET
+npm run dev              # http://localhost:8000
+npm run seed             # optional: demo users aarav / diya / rahul (password demo1234)
 ```
 
-Create `.env`
-
-```env
-MONGO_URI=YOUR_MONGODB_URI
-JWT_SECRET=YOUR_SECRET_KEY
-```
-
-Run Backend
-
-```bash
-npm start
-```
-
----
-
-### Frontend Setup
+### 2. Frontend
 
 ```bash
 cd frontend
-
 npm install
+npm run dev              # http://localhost:5173
+```
 
-npm run dev
+In development, Vite forwards `/api` and `/uploads` to the backend, so no extra setup is needed.
+
+### Production (single server)
+
+```bash
+cd frontend && npm run build
+cd ../backend && npm start
+```
+
+When `frontend/dist` exists, the backend serves the built app as well, so the whole site runs on one URL.
+If you host the frontend separately (Vercel or Netlify, for example), set `VITE_API_URL` in `frontend/.env`. Then set `CLIENT_URL` and `PUBLIC_URL` in `backend/.env`.
+
+---
+
+## API
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| POST | `/api/auth/register` | – | Create account |
+| POST | `/api/auth/login` | – | Log in (email or username) |
+| GET | `/api/auth/me` | ✔ | Current user |
+| GET | `/api/users?q=` | – | List / search users |
+| GET | `/api/users/:idOrUsername` | – | Profile + post count |
+| PUT | `/api/users/me` | ✔ | Update name, bio, photo |
+| PUT | `/api/users/:id/follow` | ✔ | Follow / unfollow (toggle) |
+| GET | `/api/posts?feed=all\|following&author=&page=` | – | Feed |
+| POST | `/api/posts` | ✔ | Create post |
+| PUT | `/api/posts/:id` | ✔ owner | Edit post |
+| DELETE | `/api/posts/:id` | ✔ owner | Delete post |
+| PUT | `/api/posts/:id/like` | ✔ | Like / unlike (toggle) |
+| POST | `/api/posts/:id/comments` | ✔ | Add comment |
+| DELETE | `/api/posts/:id/comments/:commentId` | ✔ | Delete comment |
+| POST | `/api/upload` | ✔ | Upload image (`image` field) |
+| GET | `/api/support` | – | Support contact details |
+| POST | `/api/support/tickets` | – | Raise a support ticket |
+| GET | `/api/health` | – | Health check |
+
+---
+
+## Project Structure
+
+```
+SocialHub/
+├── backend/
+│   ├── config/site.js          # brand + support details
+│   ├── middleware/             # auth, upload
+│   ├── models/                 # User, Post, SupportTicket
+│   ├── routes/                 # auth, users, posts, upload, support
+│   ├── uploads/
+│   ├── seed.js
+│   └── server.js
+└── frontend/
+    └── src/
+        ├── api/client.js       # axios + token handling
+        ├── components/         # Navbar, Footer, PostCard, Composer, …
+        ├── context/            # Auth, Toast
+        ├── pages/              # Landing, Home, Profile, Explore, Support, Legal, …
+        ├── config.js           # brand + support details
+        └── styles.css
 ```
 
 ---
 
-## 🌐 API Endpoints
+## Author & Support
 
-### Authentication
+**Kunasani Mandeep**
+B.Tech CSE, SRM Institute of Science and Technology, Chennai
+GitHub: [@mandeepkunasani](https://github.com/mandeepkunasani)
 
-```http
-POST /api/auth/register
-POST /api/auth/login
-```
+For help, bug reports or feedback:
+- 📧 **mandeepkunasani@gmail.com**
+- 📞 **+91 95734 62444** (Mon–Sat, 10 AM – 7 PM IST)
 
-### Posts
-
-```http
-GET    /api/posts
-POST   /api/posts/create
-PUT    /api/posts/edit/:id
-DELETE /api/posts/:id
-PUT    /api/posts/like/:id
-PUT    /api/posts/comment/:id
-```
-
-### Users
-
-```http
-PUT /api/auth/follow
-PUT /api/auth/unfollow
-GET /api/auth/user/:id
-```
-
-### Uploads
-
-```http
-POST /api/upload
-```
-
----
-
-## 🚀 Future Improvements
-
-- Direct Messaging
-- Stories Feature
-- Notifications
-- Dark Mode
-- Reels / Short Videos
-- Search Users
-- Saved Posts
-- Admin Dashboard
-
----
-
-## 👨‍💻 Author
-
-Mandeep Kunasani
-
-Built with ❤️ using the MERN Stack.
+© 2026 SocialHub. Made with ❤️ by Kunasani Mandeep.

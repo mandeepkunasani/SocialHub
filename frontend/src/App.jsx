@@ -1,31 +1,54 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-
-import Register from "./pages/Register";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { useEffect } from "react";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ToastProvider } from "./context/ToastContext";
+import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
+import ProtectedRoute from "./components/ProtectedRoute";
+import Landing from "./pages/Landing";
 import Login from "./pages/Login";
+import Register from "./pages/Register";
 import Home from "./pages/Home";
-import CreatePost from "./pages/CreatePost";
-import Feed from "./pages/Feed";
 import Profile from "./pages/Profile";
-import Users from "./pages/Users";
-import UserProfile from "./pages/UserProfile";
-function App() {
+import Explore from "./pages/Explore";
+import Support from "./pages/Support";
+import Legal from "./pages/Legal";
+import NotFound from "./pages/NotFound";
+
+function Root() {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="page-loader"><div className="spinner" /></div>;
+  return user ? <Home /> : <Landing />;
+}
+
+function ScrollTop() {
+  const { pathname } = useLocation();
+  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  return null;
+}
+
+export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/register" element={<Register />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/home" element={<Home />} />
-        <Route path="/create-post" element={<CreatePost />} />
-        <Route path="/feed" element={<Feed />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/users" element={<Users />} />
-        <Route
-  path="/user/:id"
-  element={<UserProfile />}
-/>
-      </Routes>
+      <AuthProvider>
+        <ToastProvider>
+          <ScrollTop />
+          <Navbar />
+          <div className="page">
+            <Routes>
+              <Route path="/" element={<Root />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/explore" element={<ProtectedRoute><Explore /></ProtectedRoute>} />
+              <Route path="/u/:username" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+              <Route path="/support" element={<Support />} />
+              <Route path="/legal" element={<Legal />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </div>
+          <Footer />
+        </ToastProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }
-
-export default App;

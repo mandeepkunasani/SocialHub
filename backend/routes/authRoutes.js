@@ -1,267 +1,65 @@
 const express = require("express");
-const router = express.Router();
-
-const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const User = require("../models/User");
+const { requireAuth } = require("../middleware/auth");
 
+const router = express.Router();
 
-// ================= REGISTER =================
+const sign = (user) => jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: "7d" });
 
-router.post("/register", async (req, res) => {
+// POST /api/auth/register
+router.post("/register", async (req, res, next) => {
   try {
-    console.log("REGISTER BODY:", req.body);
-
-    const { username, email, password } = req.body;
-
-    const existingUser = await User.findOne({ email });
-
-    if (existingUser) {
-      return res.status(400).json({
-        success: false,
-        message: "Email already exists",
-      });
+    const { name = "", username = "", email = "", password = "" } = req.body;
+    if (!username.trim() || !email.trim() || !password) {
+      return res.status(400).json({ message: "Username, email and password are required." });
     }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    const newUser = new User({
+    if (password.length < 6) {
+      return res.status(400).json({ message: "Password must be at least 6 characters." });
+    }
+    const exists = await User.findOne({
+      $or: [{ email: email.toLowerCase().trim() }, { username: username.toLowerCase().trim() }],
+    });
+    if (exists) {
+      const field = exists.email === email.toLowerCase().trim() ? "Email" : "Username";
+      return res.status(409).json({ message: `${field} is already taken.` });
+    }
+    const user = await User.create({
+      name,
       username,
       email,
-      password: hashedPassword,
+      password: await bcrypt.hash(password, 10),
     });
-
-    const savedUser = await newUser.save();
-
-    console.log("USER SAVED:", savedUser);
-
-    res.status(201).json({
-      success: true,
-      message: "User Registered Successfully",
-      user: savedUser,
-    });
-
+    res.status(201).json({ token: sign(user), user: user.toPublic() });
   } catch (err) {
-    console.log("REGISTER ERROR:", err);
-
-    res.status(500).json({
-      success: false,
-      message: "Registration Failed",
-      error: err.message,
-    });
+    next(err);
   }
 });
 
-
-// ================= LOGIN =================
-
-router.post("/login", async (req, res) => {
+// POST /api/auth/login  (email or username)
+router.post("/login", async (req, res, next) => {
   try {
-    console.log("LOGIN BODY:", req.body);
-
-    const { email, password } = req.body;
-
-    const user = await User.findOne({ email });
-
-    if (!user) {
-      return res.status(400).json({
-        success: false,
-        message: "User Not Found",
-      });
+    const { email = "", password = "" } = req.body;
+    const id = email.toLowerCase().trim();
+    const user = await User.findOne({ $or: [{ email: id }, { username: id }] }).select("+password");
+    if (!user || !(await bcrypt.compare(password, user.password))) {
+      return res.status(401).json({ message: "Incorrect email/username or password." });
     }
-
-    const isMatch = await bcrypt.compare(
-      password,
-      user.password
-    );
-
-    if (!isMatch) {
-      return res.status(400).json({
-        success: false,
-        message: "Wrong Password",
-      });
-    }
-
-  const token = jwt.sign(
-  { id: user._id },
-  process.env.JWT_SECRET,
-  { expiresIn: "7d" }
-);
-
-res.status(200).json({
-  success: true,
-  message: "Login Successful",
-  token,
-  user,
-});
-
+    res.json({ token: sign(user), user: user.toPublic() });
   } catch (err) {
-    console.log("LOGIN ERROR:", err);
-
-    res.status(500).json({
-      success: false,
-      message: "Login Failed",
-      error: err.message,
-    });
+    next(err);
   }
 });
 
-
-// ================= TEST ROUTES =================
-
-router.get("/register", (req, res) => {
-  res.send("Register Route Working");
-});
-
-router.get("/login", (req, res) => {
-  res.send("Login Route Working");
-});
-
-// ================= UPDATE PROFILE PIC =================
-
-router.put("/update-profile-pic", async (req, res) => {
+// GET /api/auth/me
+router.get("/me", requireAuth, async (req, res, next) => {
   try {
-
-    const { userId, profilePic } = req.body;
-
-    const updatedUser =
-      await User.findByIdAndUpdate(
-        userId,
-        { profilePic },
-        { new: true }
-      );
-
-    res.status(200).json({
-      success: true,
-      message: "Profile Picture Updated",
-      user: updatedUser,
-    });
-
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ message: "Account not found." });
+    res.json({ user: user.toPublic() });
   } catch (err) {
-
-    console.log(err);
-
-    res.status(500).json({
-      success: false,
-      message: "Update Failed",
-    });
-
-  }
-});
-
-// ================= FOLLOW USER =================
-
-router.put("/follow", async (req, res) => {
-  try {
-
-    const { currentUserId, targetUserId } = req.body;
-
-    if (currentUserId === targetUserId) {
-      return res.status(400).json({
-        success: false,
-        message: "You cannot follow yourself",
-      });
-    }
-
-    const currentUser =
-      await User.findById(currentUserId);
-
-    const targetUser =
-      await User.findById(targetUserId);
-
-    if (!targetUser.followers.includes(currentUserId)) {
-
-      targetUser.followers.push(currentUserId);
-
-      currentUser.following.push(targetUserId);
-
-      await targetUser.save();
-      await currentUser.save();
-    }
-
-    res.status(200).json({
-      success: true,
-      message: "User Followed",
-    });
-
-  } catch (err) {
-
-    console.log(err);
-
-    res.status(500).json({
-      success: false,
-      message: "Follow Failed",
-    });
-
-  }
-});
-
-
-// ================= UNFOLLOW USER =================
-
-router.put("/unfollow", async (req, res) => {
-  try {
-
-    const { currentUserId, targetUserId } = req.body;
-
-    const currentUser =
-      await User.findById(currentUserId);
-
-    const targetUser =
-      await User.findById(targetUserId);
-
-    targetUser.followers =
-      targetUser.followers.filter(
-        (id) =>
-          id.toString() !== currentUserId
-      );
-
-    currentUser.following =
-      currentUser.following.filter(
-        (id) =>
-          id.toString() !== targetUserId
-      );
-
-    await targetUser.save();
-    await currentUser.save();
-
-    res.status(200).json({
-      success: true,
-      message: "User Unfollowed",
-    });
-
-  } catch (err) {
-
-    console.log(err);
-
-    res.status(500).json({
-      success: false,
-      message: "Unfollow Failed",
-    });
-
-  }
-});
-// GET USER BY ID
-
-router.get("/user/:id", async (req, res) => {
-  try {
-
-    const user = await User.findById(
-      req.params.id
-    );
-
-    res.status(200).json({
-      success: true,
-      user,
-    });
-
-  } catch (err) {
-
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
-
+    next(err);
   }
 });
 

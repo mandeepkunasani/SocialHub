@@ -1,91 +1,81 @@
 import { useState } from "react";
-import axios from "axios";
-import { useNavigate } from "react-router-dom";
-import "./../Auth.css";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { errorMessage } from "../api/client";
+import { useAuth } from "../context/AuthContext";
+import { SITE } from "../config";
+import logo from "../logo.svg";
 
-function Login() {
+export default function Login() {
+  const { user, login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const [user, setUser] = useState({
-    email: "",
-    password: "",
-  });
+  if (user) return <Navigate to="/" replace />;
 
-  const handleChange = (e) => {
-    setUser({
-      ...user,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  const handleSubmit = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-
+    setBusy(true);
+    setError("");
     try {
-      const res = await axios.post(
-        "http://localhost:8000/api/auth/login",
-        user
-      );
-      console.log(res.data);
-      console.log("TOKEN =", res.data.token);
-
-      localStorage.setItem(
-        "token",
-        res.data.token
-      );
-
-      localStorage.setItem(
-        "user",
-        JSON.stringify(res.data.user)
-      );
-
-      navigate("/home");
-
+      await login(form.email, form.password);
+      navigate(location.state?.from || "/", { replace: true });
     } catch (err) {
-      alert(
-        err.response?.data?.message ||
-        "Login Failed"
-      );
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <div className="auth-container">
-      <div className="auth-card">
-        <h1>SocialHub 🚀</h1>
-        <h2>Welcome Back</h2>
+    <main className="auth">
+      <form className="card auth-card" onSubmit={submit}>
+        <img src={logo} alt="" width="52" height="52" className="auth-logo" />
+        <h1>Welcome back</h1>
+        <p className="muted">Log in to continue to {SITE.name}</p>
 
-        <form onSubmit={handleSubmit}>
+        {error && <div className="alert">{error}</div>}
+
+        <label>
+          Email or username
           <input
-            type="email"
-            name="email"
-            placeholder="Email"
-            onChange={handleChange}
+            autoFocus
             required
+            autoComplete="username"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
           />
+        </label>
+        <label>
+          Password
+          <div className="pw">
+            <input
+              required
+              type={show ? "text" : "password"}
+              autoComplete="current-password"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+            />
+            <button type="button" className="link-btn" onClick={() => setShow(!show)}>
+              {show ? "Hide" : "Show"}
+            </button>
+          </div>
+        </label>
 
-          <input
-            type="password"
-            name="password"
-            placeholder="Password"
-            onChange={handleChange}
-            required
-          />
+        <button className="btn btn-primary btn-block" disabled={busy}>
+          {busy ? "Logging in…" : "Log in"}
+        </button>
 
-          <button type="submit">
-            Login
-          </button>
-        </form>
-
-        <p>
-          Don't have an account?
-          <span onClick={() => navigate("/register")}>
-            Register
-          </span>
+        <p className="auth-switch">
+          New to {SITE.name}? <Link to="/register">Create an account</Link>
         </p>
-      </div>
-    </div>
+        <p className="muted small center">
+          Trouble signing in? <Link to="/support">Contact support</Link>
+        </p>
+      </form>
+    </main>
   );
 }
-
-export default Login;
