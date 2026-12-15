@@ -1,12 +1,13 @@
 {
   "name": "socialhub-backend",
   "version": "2.0.0",
-  "description": "SocialHub API — made by Kunasani Mandeep",
+  "description": "SocialHub API \u2014 made by Kunasani Mandeep",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "seed": "node seed.js"
+    "seed": "node seed.js",
+    "postinstall": "node scripts/build-frontend.js"
   },
   "author": "Kunasani Mandeep <mandeepkunasani@gmail.com>",
   "license": "MIT",
